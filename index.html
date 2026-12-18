@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="cs" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1b2e">
+<title>ZN Shape Scan 0.65C</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0b1626;--g1:rgba(255,255,255,.07);--g2:rgba(255,255,255,.13);--edge:rgba(255,255,255,.2);--ink:#fff;--mut:rgba(255,255,255,.68);--acc:#5fd3c0;--onacc:#06231f;--ok:#62d68e;--warn:#f2c661;--bad:#f07a6a;--r:22px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(70% 55% at 0% 0%,#18406a 0,transparent 70%),radial-gradient(60% 50% at 100% 100%,#0f4d52 0,transparent 70%),var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px 6px;flex:0 0 auto}
+header h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.2px}header small{color:var(--mut);font-size:12px}
+header .sp{flex:1}
+.ib{width:38px;height:38px;border:0;border-radius:50%;background:var(--g1);display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 1px 0 var(--edge)}
+.ib svg,.dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:relative;flex:1 1 auto;margin:0 10px;border-radius:var(--r);overflow:hidden;background:rgba(0,0,0,.25);box-shadow:inset 0 1px 0 var(--edge)}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#gl{touch-action:none}
+#hud{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.pill{background:rgba(8,18,30,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--mut);vertical-align:1px}
+.pill.ok i{background:var(--ok)}.pill.warn i{background:var(--warn)}.pill.bad i{background:var(--bad)}
+#stage #cov{position:absolute;inset:auto 10px 10px auto;width:112px;height:112px;pointer-events:none}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut)}
+#empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px;font-weight:600}
+#sheet{flex:0 0 auto;margin:8px 10px 0;border-radius:var(--r);background:var(--g1);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:inset 0 1px 0 var(--edge),0 10px 30px rgba(0,0,0,.25);max-height:44vh;overflow:auto;padding:12px 14px;display:none;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+#sheet.open{display:block}
+#sheet::-webkit-scrollbar{width:4px}#sheet::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:4px}
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.sh b{font-size:15px;font-weight:600;flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn{height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--g2);font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--edge)}
+.btn.pri{background:var(--acc);color:var(--onacc);box-shadow:none}.btn:disabled{opacity:.4}
+.btn.sm{height:34px;padding:0 13px;font-size:13px}
+.seg{display:inline-flex;background:rgba(0,0,0,.2);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;height:32px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.92);color:#0b1626}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:10px 0 4px}
+.note{font-size:12.5px;color:var(--mut);margin-top:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}.kv span{color:var(--mut)}
+.q{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--g2);font-size:11px;font-weight:700;margin-left:6px;cursor:pointer;vertical-align:1px;color:var(--mut)}
+#tip{position:fixed;left:14px;right:14px;bottom:96px;background:rgba(10,22,38,.95);border-radius:16px;padding:12px 14px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:none;z-index:20}
+.dock{flex:0 0 auto;display:flex;justify-content:space-around;margin:8px 10px calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:999px;background:var(--g1);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:inset 0 1px 0 var(--edge)}
+.dock button{flex:1;border:0;background:transparent;border-radius:999px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);cursor:pointer}
+.dock button.on{background:rgba(255,255,255,.92);color:#0b1626}
+#busy{position:fixed;inset:0;background:rgba(5,12,22,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;place-items:center;z-index:30}
+#busy div{background:rgba(14,28,46,.95);padding:18px 22px;border-radius:18px;min-width:240px;text-align:center}
+#bar{height:4px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(10,22,38,.96);padding:10px 16px;border-radius:14px;font-size:13px;max-width:90vw;display:none;z-index:40}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5fd3c0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+    <h1>ZN Shape Scan</h1><small>0.65C</small><span class="sp"></span>
+    <button class="ib" id="helpB" aria-label="Nápověda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><path d="M12 17h.01"/></svg></button>
+  </header>
+  <div id="stage">
+    <video id="vid" playsinline muted></video><canvas id="ov"></canvas><canvas id="gl"></canvas>
+    <div id="empty"><div><b>Sken předmětu na podložce</b>1 · Vytiskni podložku · 2 · Postav předmět doprostřed · 3 · Snímat – obejdi předmět dokola ve třech výškách</div></div>
+    <div id="hud"></div><canvas id="cov" width="224" height="224"></canvas>
+  </div>
+  <div id="sheet"></div>
+  <nav class="dock">
+    <button data-t="mat"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 8h2v2H6zM16 8h2v2h-2zM6 14h2v2H6zM16 14h2v2h-2z"/></svg>Podložka</button>
+    <button data-t="cam"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snímat</button>
+    <button data-t="vid"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Video</button>
+    <button data-t="model"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</button>
+  </nav>
+</div>
+<div id="tip"></div><div id="busy"><div><div id="busyT">Počítám…</div><div id="bar"><i></i></div><button class="btn sm" id="stopB" style="margin-top:12px;display:none">Přerušit</button></div></div><div id="toast"></div>
+<script id="core">/* ZN Shape Scan C – výpočetní jádro (bez DOM, běží v prohlížeči i v Node).
+   Podložka s kódovanými značkami → detekce značek → automatická kalibrace kamery → poloha každého snímku
+   → vyřezávání prostoru podle viditelné podložky (odolné stínům) → síť (surface nets) → STL.
+   Souřadnice podložky: mm, počátek ve středu listu, x vpravo, y nahoru (od diváka), z nahoru. */
+const ZNSC = (() => {
+  'use strict';
+
+  /* ---------- slovník značek: 5×5 bitů, deterministický, min. Hammingova vzdálenost 7 i přes otočení ---------- */
+  const NB = 5;
+  function rot(c) { let o = 0; for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) if (c >> (i * NB + j) & 1) o |= 1 << (j * NB + (NB - 1 - i)); return o >>> 0; }
+  const pop = x => { x >>>= 0; let n = 0; while (x) { x &= x - 1; n++; } return n; };
+  const DICT = (() => {
+    let s = 0x2545F491; const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return s >>> 0; };
+    const out = [], all = [];
+    for (let tries = 0; tries < 400000 && out.length < 120; tries++) {
+      const c = rnd() & 0x1FFFFFF, b = pop(c); if (b < 9 || b > 16) continue;
+      const r = [c, rot(c)]; r.push(rot(r[1])); r.push(rot(r[2]));
+      if (r.slice(1).some(x => pop(x ^ c) < 7)) continue;
+      if (r.some(x => all.some(y => pop(x ^ y) < 7))) continue;
+      out.push(c); all.push(...r);
+    }
+    return out;
+  })();
+  const bit = (c, i, j) => c >> (i * NB + j) & 1;
+
+  /* ---------- podložky ---------- */
+  const COLORS = { zelena: ['Zelená (doporučeno)', '#3fa65a'], modra: ['Modrá', '#3d74c4'], bila: ['Bílá', '#ffffff'] };
+  function layout(paper) {
+    const P = { A3: { W: 420, H: 297, m: 30, gap: 8, off: 60, mg: 9 }, A4: { W: 297, H: 210, m: 22, gap: 6, off: 0, mg: 9 },
+      A5: { W: 210, H: 148, m: 16, gap: 4, off: 30, mg: 6.5 }, A6: { W: 148, H: 105, m: 12, gap: 3, off: 90, mg: 5.5 } }[paper];
+    const mg = P.mg, list = []; let id = P.off;
+    const x0 = -P.W / 2 + mg + P.m / 2, x1 = P.W / 2 - mg - P.m / 2, y0 = -P.H / 2 + mg + P.m / 2, y1 = P.H / 2 - mg - P.m / 2;
+    const nx = Math.floor((x1 - x0) / (P.m + P.gap)) + 1, ny = Math.floor((y1 - y0) / (P.m + P.gap)) + 1;
+    const dx = (x1 - x0) / (nx - 1), dy = (y1 - y0) / (ny - 1);
+    for (let i = 0; i < nx; i++) list.push({ id: id++, x: x0 + i * dx, y: y1, s: P.m });
+    for (let j = 1; j < ny; j++) list.push({ id: id++, x: x1, y: y1 - j * dy, s: P.m });
+    for (let i = nx - 2; i >= 0; i--) list.push({ id: id++, x: x0 + i * dx, y: y0, s: P.m });
+    for (let j = ny - 2; j >= 1; j--) list.push({ id: id++, x: x0, y: y1 - j * dy, s: P.m });
+    const inner = { x: (x1 - x0) - P.m - 2 * P.gap, y: (y1 - y0) - P.m - 2 * P.gap };
+    return { paper, W: P.W, H: P.H, mg, markers: list, inner };
+  }
+  const PAPERS = ['A6', 'A5', 'A4', 'A3'], LAYOUTS = Object.fromEntries(PAPERS.map(p => [p, layout(p)]));
+  /* vzor v ploše podložky (od 0.63C): náhodná šachovnice ze dvou odstínů téže barvy, buňka podle formátu.
+     Skener podle něj ověřuje, že pixel opravdu ukazuje podložku – odlesk na lesklém předmětu vzor zkroutí. */
+  const CELL = { A3: 3.5, A4: 3, A5: 2.2, A6: 1.8 }, DARK = 0.7;
+  const shade = (paper, X, Y) => { const L = LAYOUTS[paper], c = CELL[paper], i = Math.floor((X + L.W / 2) / c), j = Math.floor((Y + L.H / 2) / c);
+    let hsh = (i * 374761393 + j * 668265263) | 0; hsh = Math.imul(hsh ^ (hsh >>> 13), 1274126177); return (hsh ^ (hsh >>> 16)) & 1; };
+  const byId = new Map(); for (const k of PAPERS) for (const m of LAYOUTS[k].markers) byId.set(m.id, { ...m, paper: k });
+  // rohy značky v souřadnicích podložky: TL, TR, BR, BL (pohled shora, y nahoru)
+  const mCorners = m => [[m.x - m.s / 2, m.y + m.s / 2], [m.x + m.s / 2, m.y + m.s / 2], [m.x + m.s / 2, m.y - m.s / 2], [m.x - m.s / 2, m.y - m.s / 2]];
+
+  /* SVG podložky v mm (pro tisk ve skutečné velikosti) */
+  function matSVG(paper, color, plain = false) {
+    const L = LAYOUTS[paper], bg = (COLORS[color] || COLORS.zelena)[1], W = L.W, H = L.H, c = 7, e = Math.min(4, L.mg - 1.5);
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="${-W / 2} ${-H / 2} ${W} ${H}">`;
+    s += `<rect x="${-W / 2 + e}" y="${-H / 2 + e}" width="${W - 2 * e}" height="${H - 2 * e}" fill="${bg}"/>`;
+    if (!plain) { // tmavší buňky vzoru, souvislé úseky v řádku jako jeden obdélník
+      const n = parseInt(bg.slice(1), 16), dk = '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v * DARK).toString(16).padStart(2, '0')).join(''), cs = CELL[paper];
+      const ni = Math.ceil(W / cs), nj = Math.ceil(H / cs); let r = '';
+      for (let j = 0; j < nj; j++) { let i = 0; while (i < ni) { if (!shade(paper, -W / 2 + (i + 0.5) * cs, -H / 2 + (j + 0.5) * cs)) { i++; continue; } let k = i; while (k < ni && shade(paper, -W / 2 + (k + 0.5) * cs, -H / 2 + (j + 0.5) * cs)) k++;
+        const x0 = Math.max(-W / 2 + e, -W / 2 + i * cs), x1 = Math.min(W / 2 - e, -W / 2 + k * cs), y0 = Math.max(-H / 2 + e, -H / 2 + j * cs), y1 = Math.min(H / 2 - e, -H / 2 + (j + 1) * cs);
+        if (x1 > x0 && y1 > y0) r += `<rect x="${x0.toFixed(2)}" y="${(-y1).toFixed(2)}" width="${(x1 - x0).toFixed(2)}" height="${(y1 - y0).toFixed(2)}"/>`; i = k; } }
+      s += `<g fill="${dk}">${r}</g>`;
+    }
+    for (const m of L.markers) {
+      const cs = m.s / c, X = m.x - m.s / 2, Y = -m.y - m.s / 2, code = DICT[m.id];
+      s += `<rect x="${X - cs * 0.6}" y="${Y - cs * 0.6}" width="${m.s + cs * 1.2}" height="${m.s + cs * 1.2}" fill="#fff"/><rect x="${X}" y="${Y}" width="${m.s}" height="${m.s}" fill="#000"/>`;
+      for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) if (!bit(code, i, j)) s += `<rect x="${X + (j + 1) * cs}" y="${Y + (i + 1) * cs}" width="${cs + 0.02}" height="${cs + 0.02}" fill="#fff"/>`;
+    }
+    // kontrola měřítka: vzdálenost vnějších hran krajních značek horní řady (značky se vytisknou vždy, okraj papíru ne)
+    const top = L.markers.filter(m => Math.abs(m.y - L.markers[0].y) < 0.01), span = Math.max(...top.map(m => m.x)) - Math.min(...top.map(m => m.x)) + L.markers[0].s;
+    const fs = L.mg < 8 ? 1.6 : 2.3, ty = L.mg < 8 ? L.mg * 0.55 : 6.4;
+    s += `<g fill="#1d3a26" font-family="Arial" font-size="${fs}" text-anchor="middle"><text x="0" y="${-H / 2 + ty}">ZN Shape Scan · podložka ${paper} · 4industry.cz · tisk 100 %</text>`;
+    s += `<text x="0" y="${H / 2 - ty + fs * 0.75}">Kontrola: vnější hrany horní řady značek = ${span.toFixed(1).replace('.', ',')} mm</text></g></svg>`;
+    return s;
+  }
+  /* tiskový arch: A3/A4 samostatně, A5 2× na A4 (na výšku), A6 4× na A4 (na šířku); čárkované čáry = kde rozstřihnout */
+  function sheetSVG(paper, color) {
+    const one = (x, y) => `<g transform="translate(${x} ${y})">${matSVG(paper, color).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g>`, cut = 'stroke="#888" stroke-width="0.25" stroke-dasharray="2 2"';
+    if (paper === 'A5') return { page: 'A4 portrait', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">${one(105, 74.25)}${one(105, 222.75)}<line x1="0" y1="148.5" x2="210" y2="148.5" ${cut}/></svg>` };
+    if (paper === 'A6') return { page: 'A4 landscape', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">${one(74.25, 52.5)}${one(222.75, 52.5)}${one(74.25, 157.5)}${one(222.75, 157.5)}<line x1="148.5" y1="0" x2="148.5" y2="210" ${cut}/><line x1="0" y1="105" x2="297" y2="105" ${cut}/></svg>` };
+    return { page: paper + ' landscape', svg: matSVG(paper, color) };
+  }
+  // rastr podložky pro klasifikaci: 0 = barva pozadí, 1 = černá/bílá značka, 2 = hrana (nejisté), 3 = mimo potištěnou plochu
+  function matRaster(paper, res = 0.5) {
+    const L = LAYOUTS[paper], w = Math.round(L.W / res), h = Math.round(L.H / res), r = new Uint8Array(w * h), pt = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = -L.W / 2 + (x + 0.5) * res, Y = L.H / 2 - (y + 0.5) * res;
+      const eg = Math.min(5.5, L.mg - 0.5); let v = Math.abs(X) > L.W / 2 - eg || Math.abs(Y) > L.H / 2 - eg ? 3 : 0;
+      if (!v) for (const m of L.markers) { const e = m.s / 2 + m.s / 7 * 0.6 + 1.2; if (Math.abs(X - m.x) < e && Math.abs(Y - m.y) < e) { v = Math.abs(X - m.x) < e - 2.4 && Math.abs(Y - m.y) < e - 2.4 ? 1 : 2; break; } }
+      r[y * w + x] = v; if (!v && shade(paper, X, Y)) pt[y * w + x] = 1;
+    }
+    return { w, h, res, W: L.W, H: L.H, r, pt, paper };
+  }
+
+  /* ---------- lineární algebra ---------- */
+  function solve(A, b) { // Gauss s výběrem pivotu, A n×n (pole polí), b n
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-14) return null; [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+  function homography(src, dst) { // src, dst: [[x,y]...], ≥4; vrací 3×3 (řádkově, 9 čísel)
+    const norm = P => { let mx = 0, my = 0; for (const p of P) { mx += p[0]; my += p[1]; } mx /= P.length; my /= P.length; let d = 0; for (const p of P) d += Math.hypot(p[0] - mx, p[1] - my); const s = Math.SQRT2 / (d / P.length || 1); return [s, mx, my]; };
+    const [s1, x1, y1] = norm(src), [s2, x2, y2] = norm(dst);
+    const AtA = Array.from({ length: 8 }, () => new Array(8).fill(0)), Atb = new Array(8).fill(0);
+    for (let i = 0; i < src.length; i++) {
+      const X = (src[i][0] - x1) * s1, Y = (src[i][1] - y1) * s1, u = (dst[i][0] - x2) * s2, v = (dst[i][1] - y2) * s2;
+      for (const [r, b] of [[[X, Y, 1, 0, 0, 0, -u * X, -u * Y], u], [[0, 0, 0, X, Y, 1, -v * X, -v * Y], v]]) {
+        for (let a = 0; a < 8; a++) { Atb[a] += r[a] * b; for (let c = 0; c < 8; c++) AtA[a][c] += r[a] * r[c]; }
+      }
+    }
+    const h = solve(AtA, Atb); if (!h) return null;
+    const Hn = [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+    const T1 = [s1, 0, -s1 * x1, 0, s1, -s1 * y1, 0, 0, 1], T2i = [1 / s2, 0, x2, 0, 1 / s2, y2, 0, 0, 1];
+    const H = mul3(T2i, mul3(Hn, T1)); const k = H[8]; return H.map(x => x / k);
+  }
+  const mul3 = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return C; };
+  const apH = (H, x, y) => { const w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; };
+  function inv3(m) {
+    const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+    return [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d].map(x => x / det);
+  }
+  function rodrigues(r) { const th = Math.hypot(r[0], r[1], r[2]); if (th < 1e-12) return [1, 0, 0, 0, 1, 0, 0, 0, 1]; const [x, y, z] = r.map(v => v / th), c = Math.cos(th), s = Math.sin(th), C = 1 - c;
+    return [c + x * x * C, x * y * C - z * s, x * z * C + y * s, y * x * C + z * s, c + y * y * C, y * z * C - x * s, z * x * C - y * s, z * y * C + x * s, c + z * z * C]; }
+  function rotToVec(R) { const tr = R[0] + R[4] + R[8], th = Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2))); if (th < 1e-9) return [0, 0, 0];
+    const k = th / (2 * Math.sin(th)); return [(R[7] - R[5]) * k, (R[2] - R[6]) * k, (R[3] - R[1]) * k]; }
+
+  /* ---------- detekce značek ---------- */
+  function gray(img) { const { data, width: w, height: h } = img, g = new Uint8Array(w * h); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8; return g; }
+  function detect(img) {
+    const w = img.width, h = img.height, g = gray(img);
+    // adaptivní práh (integrální obraz)
+    const I = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { s += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+    const R = Math.max(5, Math.round(Math.min(w, h) / 45)), bin = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1); for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), n = (y1 - y0) * (x1 - x0);
+      const m = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / n;
+      bin[y * w + x] = g[y * w + x] < m - 6 ? 1 : 0; } }
+    // souvislé tmavé oblasti
+    const lab = new Int32Array(w * h), stack = new Int32Array(w * h), comps = []; let nl = 0;
+    for (let p = 0; p < w * h; p++) if (bin[p] && !lab[p]) {
+      nl++; let sp = 0, cnt = 0, xa = w, xb = 0, ya = h, yb = 0; stack[sp++] = p; lab[p] = nl; const edge = [];
+      while (sp) { const q = stack[--sp], x = q % w, y = (q / w) | 0; cnt++; if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y;
+        let border = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) { border = true; continue; } const r = ny * w + nx; if (!bin[r]) border = true; else if (!lab[r]) { lab[r] = nl; stack[sp++] = r; } }
+        if (border && edge.length < 20000) edge.push(x, y); }
+      const bw = xb - xa + 1, bh = yb - ya + 1;
+      if (bw >= 14 && bh >= 14 && bw < w * 0.6 && bh < h * 0.6 && cnt > bw * bh * 0.25 && xa > 1 && ya > 1 && xb < w - 2 && yb < h - 2) comps.push(edge);
+    }
+    const found = [];
+    for (const e of comps) {
+      const q = quadFrom(e); if (!q) continue;
+      const res = readCode(g, w, h, q); if (res) found.push(res);
+    }
+    // duplicity (stejné id) – nech větší
+    const best = new Map(); for (const f of found) { const o = best.get(f.id); if (!o || f.area > o.area) best.set(f.id, f); }
+    return [...best.values()].filter(f => byId.has(f.id));
+  }
+  function hull(pts) { // pts: [x,y,...] → konvexní obal [[x,y]]
+    const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
+    P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (P.length < 3) return P;
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  const area = Q => { let s = 0; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+  function quadFrom(edge) {
+    const H = hull(edge); if (H.length < 4) return null;
+    const ha = Math.abs(area(H)); if (ha < 150) return null;
+    // nejvzdálenější dvojice → A, C; nejvzdálenější od úhlopříčky na obou stranách → B, D
+    let A = 0, C = 0, md = 0;
+    for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const d = (H[i][0] - H[j][0]) ** 2 + (H[i][1] - H[j][1]) ** 2; if (d > md) { md = d; A = i; C = j; } }
+    const a = H[A], c = H[C]; let B = -1, D = -1, mb = 0, mdd = 0;
+    for (let i = 0; i < H.length; i++) { const s = (c[0] - a[0]) * (H[i][1] - a[1]) - (c[1] - a[1]) * (H[i][0] - a[0]); if (s > mb) { mb = s; B = i; } if (-s > mdd) { mdd = -s; D = i; } }
+    if (B < 0 || D < 0) return null;
+    let Q = [a, H[B], c, H[D]]; if (area(Q) < 0) Q = [a, H[D], c, H[B]];
+    if (Math.abs(area(Q)) < ha * 0.88) return null;
+    // tvar: strany nesmí být extrémně rozdílné
+    const L = Q.map((p, i) => Math.hypot(Q[(i + 1) % 4][0] - p[0], Q[(i + 1) % 4][1] - p[1]));
+    if (Math.min(...L) < Math.max(...L) * 0.25 || Math.min(...L) < 10) return null;
+    // zpřesnění: přímky proložené okrajovými body každé strany
+    const pts = []; for (let i = 0; i < edge.length; i += 2) pts.push([edge[i], edge[i + 1]]);
+    const lines = [];
+    for (let k = 0; k < 4; k++) {
+      const p = Q[k], q = Q[(k + 1) % 4], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+      for (const r of pts) { const t = ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / (len * len), d = (r[0] - p[0]) * nx + (r[1] - p[1]) * ny; if (t > 0.12 && t < 0.88 && Math.abs(d) < 2.5) { sx += r[0]; sy += r[1]; sxx += r[0] * r[0]; syy += r[1] * r[1]; sxy += r[0] * r[1]; n++; } }
+      if (n < 6) return null;
+      const mx = sx / n, my = sy / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+      const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy); let ux = Math.cos(th), uy = Math.sin(th);
+      // normála směrem ven z čtyřúhelníku; posun o 0,5 px ven (okrajové body jsou tmavé pixely)
+      let lnx = -uy, lny = ux; const cx = (Q[0][0] + Q[2][0]) / 2, cy = (Q[0][1] + Q[2][1]) / 2; if ((mx - cx) * lnx + (my - cy) * lny < 0) { lnx = -lnx; lny = -lny; }
+      lines.push([mx + 0.5 * lnx + 0.5, my + 0.5 * lny + 0.5, ux, uy]); // +0,5: střed pixelu
+    }
+    const R = [];
+    for (let k = 0; k < 4; k++) { const L1 = lines[(k + 3) % 4], L2 = lines[k]; const det = L1[2] * (-L2[3]) - L1[3] * (-L2[2]); if (Math.abs(det) < 1e-6) return null;
+      const t = ((L2[0] - L1[0]) * (-L2[3]) - (L2[1] - L1[1]) * (-L2[2])) / det; R.push([L1[0] + t * L1[2], L1[1] + t * L1[3]]); }
+    if (R.some((r, i) => Math.hypot(r[0] - Q[i][0], r[1] - Q[i][1]) > 6)) return null;
+    return R;
+  }
+  function readCode(g, w, h, Q) {
+    const n = NB + 2, samp = (H, cx, cy) => { let s = 0; for (const [ox, oy] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2], [0, 0]]) { const [x, y] = apH(H, cx + ox, cy + oy); const xi = Math.round(x - 0.5), yi = Math.round(y - 0.5); if (xi < 0 || yi < 0 || xi >= w || yi >= h) return -1; s += g[yi * w + xi]; } return s / 5; };
+    for (let q = 0; q < 4; q++) {
+      const C = [Q[q], Q[(q + 1) % 4], Q[(q + 2) % 4], Q[(q + 3) % 4]];
+      const H = homography([[0, 0], [n, 0], [n, n], [0, n]], C); if (!H) return null;
+      const v = []; let ok = true;
+      for (let i = 0; i < n && ok; i++) for (let j = 0; j < n; j++) { const s = samp(H, j + 0.5, i + 0.5); if (s < 0) { ok = false; break; } v.push(s); }
+      if (!ok) return null;
+      const border = [], inner = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) (i === 0 || j === 0 || i === n - 1 || j === n - 1 ? border : inner).push(v[i * n + j]);
+      const bmax = Math.max(...border), imax = Math.max(...inner), bmean = border.reduce((a, b) => a + b) / border.length;
+      if (imax - bmean < 30) return null;
+      const thr = (bmean + imax) / 2; if (bmax > thr + 8) return null;
+      if (q === 0) { /* jen jednou spočítat kód, otočení zkusí další q */ }
+      let code = 0; for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) if (v[(i + 1) * n + j + 1] < thr) code |= 1 << (i * NB + j);
+      for (let id = 0; id < DICT.length; id++) if (pop(code ^ DICT[id]) <= 2) return { id, c: C, area: Math.abs(area(Q)) };
+    }
+    return null;
+  }
+
+  /* ---------- kalibrace a poloha ---------- */
+  function frameCorr(dets, delta = 0) { const obj = [], img = []; for (const d of dets) { const m = byId.get(d.id); mCorners(delta ? { ...m, s: m.s + 2 * delta } : m).forEach((p, k) => { obj.push(p); img.push(d.c[k]); }); } return { obj, img }; }
+  function focalFromH(H, cx, cy) {
+    const a1 = [H[0] - cx * H[6], H[3] - cy * H[6], H[6]], a2 = [H[1] - cx * H[7], H[4] - cy * H[7], H[7]], out = [];
+    const d1 = a1[2] * a2[2]; if (Math.abs(d1) > 1e-12) { const f2 = -(a1[0] * a2[0] + a1[1] * a2[1]) / d1; if (f2 > 0) out.push(Math.sqrt(f2)); }
+    const d2 = a1[2] ** 2 - a2[2] ** 2; if (Math.abs(d2) > 1e-12) { const f2 = -(a1[0] ** 2 + a1[1] ** 2 - a2[0] ** 2 - a2[1] ** 2) / d2; if (f2 > 0) out.push(Math.sqrt(f2)); }
+    return out;
+  }
+  function poseFromH(H, K) {
+    const Ki = [1 / K.f, 0, -K.cx / K.f, 0, 1 / K.f, -K.cy / K.f, 0, 0, 1], B = mul3(Ki, H);
+    const b1 = [B[0], B[3], B[6]], b2 = [B[1], B[4], B[7]], b3 = [B[2], B[5], B[8]];
+    let l = 2 / (Math.hypot(...b1) + Math.hypot(...b2)); if (b3[2] * l < 0) l = -l;
+    const r1 = b1.map(x => x * l), r2 = b2.map(x => x * l), r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+    let R = [r1[0], r2[0], r3[0], r1[1], r2[1], r3[1], r1[2], r2[2], r3[2]];
+    for (let it = 0; it < 6; it++) { const Rt = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], Ri = inv3(Rt); R = R.map((x, i) => 0.5 * (x + Ri[i])); } // polární ortonormalizace
+    return { r: rotToVec(R), t: b3.map(x => x * l) };
+  }
+  function project(K, pose, X, Y, Z) { const R = rodrigues(pose.r), t = pose.t; const x = R[0] * X + R[1] * Y + R[2] * Z + t[0], y = R[3] * X + R[4] * Y + R[5] * Z + t[1], z = R[6] * X + R[7] * Y + R[8] * Z + t[2];
+    const u = x / z, v = y / z, r2 = u * u + v * v, d = 1 + (K.k1 || 0) * r2; return [K.f * u * d + K.cx, K.f * v * d + K.cy]; }
+  function reprojErr(K, pose, obj, img) { let s = 0; for (let i = 0; i < obj.length; i++) { const p = project(K, pose, obj[i][0], obj[i][1], 0); s += (p[0] - img[i][0]) ** 2 + (p[1] - img[i][1]) ** 2; } return s; }
+  function refinePose(K, pose, obj, img, iters = 8) { // Gauss–Newton s numerickou Jacobiho maticí
+    let p = [...pose.r, ...pose.t], lam = 1e-3;
+    const res = q => { const o = []; const ps = { r: q.slice(0, 3), t: q.slice(3) }; for (let i = 0; i < obj.length; i++) { const u = project(K, ps, obj[i][0], obj[i][1], 0); o.push(u[0] - img[i][0], u[1] - img[i][1]); } return o; };
+    let r0 = res(p), e0 = r0.reduce((a, b) => a + b * b, 0);
+    for (let it = 0; it < iters; it++) {
+      const J = []; for (let k = 0; k < 6; k++) { const q = [...p], hst = k < 3 ? 1e-5 : 1e-3; q[k] += hst; const r1 = res(q); J.push(r1.map((x, i) => (x - r0[i]) / hst)); }
+      const A = Array.from({ length: 6 }, (_, a) => Array.from({ length: 6 }, (_, b) => { let s = 0; for (let i = 0; i < r0.length; i++) s += J[a][i] * J[b][i]; return s; }));
+      const g = Array.from({ length: 6 }, (_, a) => { let s = 0; for (let i = 0; i < r0.length; i++) s -= J[a][i] * r0[i]; return s; });
+      for (let a = 0; a < 6; a++) A[a][a] *= 1 + lam;
+      const d = solve(A, g); if (!d) break; const q = p.map((x, i) => x + d[i]), r1 = res(q), e1 = r1.reduce((a, b) => a + b * b, 0);
+      if (e1 < e0) { p = q; r0 = r1; e0 = e1; lam *= 0.3; if (d.every(x => Math.abs(x) < 1e-7)) break; } else lam *= 10;
+    }
+    return { r: p.slice(0, 3), t: p.slice(3), err: Math.sqrt(e0 / Math.max(1, obj.length)) };
+  }
+  /* kalibrace z několika snímků: odhad ohniskové vzdálenosti z homografií, pak zpřesnění f (a zkreslení k1) hledáním */
+  function calibrate(frames, w, h) {
+    const cx = w / 2, cy = h / 2, fs = [], items = [];
+    // rozteč tisku: toner/inkoust zvětší nebo zmenší černé čtverce o desetiny mm → odhad δ z čisté homografie (medián chyby přes snímky)
+    const hErr = dl => { const e = []; for (const fr of frames) { if (fr.dets.length < 5) continue; const { obj, img } = frameCorr(fr.dets, dl), H = homography(obj, img); if (!H) continue; let s = 0; obj.forEach((o, j) => { const p = apH(H, o[0], o[1]); s += Math.hypot(p[0] - img[j][0], p[1] - img[j][1]); }); e.push(s / obj.length); } e.sort((a, b) => a - b); return e.length ? e[e.length >> 1] : 0; };
+    let delta = 0; { let a = -0.6, b = 0.6; for (let i = 0; i < 18; i++) { const m1 = a + (b - a) / 3, m2 = b - (b - a) / 3; if (hErr(m1) < hErr(m2)) b = m2; else a = m1; } delta = (a + b) / 2; if (hErr(delta) > hErr(0) * 0.97) delta = 0; }
+    for (const fr of frames) { if (fr.dets.length < 3) continue; const { obj, img } = frameCorr(fr.dets, delta); const H = homography(obj, img); if (!H) continue; items.push({ fr, obj, img, H }); fs.push(...focalFromH(H, cx, cy)); }
+    if (items.length < 3) throw Error('Málo snímků s podložkou (aspoň 3 snímky s 3 a více značkami).');
+    fs.sort((a, b) => a - b); let f0 = fs.length ? fs[fs.length >> 1] : Math.max(w, h) * 0.9;
+    if (!(f0 > w * 0.3 && f0 < w * 4)) f0 = Math.max(w, h) * 0.9;
+    const sub = items.length > 14 ? items.filter((_, i) => i % Math.ceil(items.length / 14) === 0) : items;
+    const total = (f, k1) => { const K = { f, cx, cy, k1 }; let s = 0, n = 0; for (const it of sub) { const p = refinePose(K, poseFromH(it.H, K), it.obj, it.img, 5); s += p.err * p.err * it.obj.length; n += it.obj.length; } return Math.sqrt(s / n); };
+    const golden = (fn, a, b, n) => { const g = 0.618034; let c = b - g * (b - a), d = a + g * (b - a), fc = fn(c), fd = fn(d); for (let i = 0; i < n; i++) { if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = fn(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = fn(d); } } return (a + b) / 2; };
+    let f = golden(x => total(x, 0), f0 * 0.75, f0 * 1.35, 14);
+    const k1 = golden(k => total(f, k / (f * f) * f * f), -0.25, 0.25, 10); // k1 v normalizovaných souřadnicích
+    f = golden(x => total(x, k1), f * 0.93, f * 1.07, 10);
+    const K = { f, cx, cy, k1 };
+    for (const it of items) { const p = refinePose(K, poseFromH(it.H, K), it.obj, it.img, 10); it.fr.pose = p; it.fr.err = p.err; }
+    const errs = items.map(i => i.fr.err).sort((a, b) => a - b), med = errs[errs.length >> 1];
+    for (const it of items) it.fr.ok = it.fr.err < Math.max(1.5, med * 1.8) && it.fr.dets.length >= 5; // málo značek nebo velká chyba → vyřadit (nízké pohledy na zvlněném papíře)
+    return { K, med, delta, used: items.filter(i => i.fr.ok).length, all: items.length };
+  }
+
+  /* ---------- klasifikace: kde je vidět volná podložka ---------- */
+  // masky: 0 neznámé, 1 volná podložka (paprsek nic netrefil), 2 něco jiného (předmět nebo jeho stín… stín je odolně volný)
+  function classify(img, K, pose, raster, tolC = 0.085) {
+    const w = img.width, h = img.height, d = img.data, M = new Uint8Array(w * h);
+    // homografie podložka(mm) → obraz; inverze obraz → podložka
+    const R = rodrigues(pose.r), t = pose.t, Hm = [K.f * R[0] + K.cx * R[6], K.f * R[1] + K.cx * R[7], K.f * t[0] + K.cx * t[2], K.f * R[3] + K.cy * R[6], K.f * R[4] + K.cy * R[7], K.f * t[1] + K.cy * t[2], R[6], R[7], t[2]];
+    const Hi = inv3(Hm), k1 = K.k1 || 0;
+    const undist = (u, v) => { let x = (u - K.cx) / K.f, y = (v - K.cy) / K.f; for (let i = 0; i < 3; i++) { const r2 = x * x + y * y, dd = 1 + k1 * r2; x = (u - K.cx) / K.f / dd; y = (v - K.cy) / K.f / dd; } return [x * K.f + K.cx, y * K.f + K.cy]; };
+    // barva pozadí podložky: medián přes vzorek pixelů s rastrem 0
+    const smp = [];
+    const lab = new Uint8Array(w * h), pat = new Uint8Array(w * h);
+    // měřítko: kolik pixelů má buňka vzoru (pro velikost okna porovnání)
+    const c0 = apH(Hm, 0, 0), c1 = apH(Hm, 10, 0), c2 = apH(Hm, 0, 10), pxmm = Math.sqrt(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) * Math.hypot(c2[0] - c0[0], c2[1] - c0[1])) / 10;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const [u, v] = k1 ? undist(x + 0.5, y + 0.5) : [x + 0.5, y + 0.5];
+      const [X, Y] = apH(Hi, u, v), rx = Math.floor((X + raster.W / 2) / raster.res), ry = Math.floor((raster.H / 2 - Y) / raster.res);
+      const ri = ry * raster.w + rx, L = rx < 0 || ry < 0 || rx >= raster.w || ry >= raster.h ? 4 : raster.r[ri]; lab[y * w + x] = L; if (L === 0 && raster.pt[ri]) pat[y * w + x] = 1;
+      if (L === 0 && ((x * 7 + y * 13) % 23 === 0)) { const j = (y * w + x) * 4; smp.push([d[j], d[j + 1], d[j + 2]]); }
+    }
+    if (smp.length < 50) return null;
+    const med = c => { const a = smp.map(p => p[c]).sort((x, y) => x - y); return a[a.length >> 1]; };
+    const B = [med(0), med(1), med(2)], lb = B[0] + B[1] + B[2] + 1, cb = B.map(x => x / lb);
+    // přizpůsobivá tolerance: rozptyl barevnosti skutečné podložky na tomto snímku (tisk, osvětlení) → odlesky na kovu, které jsou méně syté, se odliší
+    const ds = smp.map(p => { const l = p[0] + p[1] + p[2] + 1; return Math.hypot(p[0] / l - cb[0], p[1] / l - cb[1], p[2] / l - cb[2]); }).sort((a, b) => a - b);
+    const tol = Math.max(0.03, Math.min(tolC, ds[Math.floor(ds.length * 0.95)] * 1.6));
+    const satB = Math.hypot(cb[0] - 1 / 3, cb[1] - 1 / 3, cb[2] - 1 / 3), useSat = satB > 0.06;
+    let nFree = 0, nObj = 0;
+    for (let p = 0; p < w * h; p++) {
+      if (lab[p] !== 0) continue;
+      const j = p * 4, r = d[j], g = d[j + 1], b = d[j + 2], l = r + g + b + 1, s = l / lb;
+      const dc = Math.hypot(r / l - cb[0], g / l - cb[1], b / l - cb[2]);
+      // stín: stejná barevnost, nižší jas → pořád volná podložka; tmavé pixely (s < 0,22) barevnost neurčí → neznámé
+      if (s < 0.22) continue;
+      const sat = useSat ? Math.hypot(r / l - 1 / 3, g / l - 1 / 3, b / l - 1 / 3) : satB;
+      if (dc < tol && s < 1.45 && sat > satB * 0.72) { M[p] = 1; nFree++; }
+      else if (dc > tol * 2.2 || s > 1.9 || (useSat && sat < satB * 0.45 && s < 1.3)) { M[p] = 2; nObj++; } // jasně jiné než podložka
+      // jinak neurčené: odlesk světla na papíře, rozostření, přechod – nic nepřidá ani neubere
+    }
+    // ověření vzorem: v okně ~ 3 buňky porovnám průměrný jas pixelů, kde má být tmavá buňka, a kde světlá.
+    // Skutečná podložka: poměr ≈ 0,7 i ve stínu a na jeho hranici (stín vzor „nezná“ – ztmaví oba druhy buněk stejně). Odlesk / jiný povrch: poměr ≈ 1.
+    const cellPx = (CELL[raster.paper] || 3) * pxmm, R2 = Math.max(3, Math.min(14, Math.round(cellPx * 1.6))); let textured = false, nccMed = 0;
+    if (cellPx >= 3) {
+      const I = new Float32Array(w * h), Vd = new Uint8Array(w * h), Vl = new Uint8Array(w * h);
+      for (let p = 0; p < w * h; p++) if (M[p] === 1) { const j = p * 4; I[p] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) / 65280; if (pat[p]) Vd[p] = 1; else Vl[p] = 1; }
+      const rat = darkLight(I, Vd, Vl, w, h, R2), smp2 = [];
+      for (let p = 0; p < w * h; p += 37) if (M[p] === 1 && rat[p] > 0) smp2.push(rat[p]);
+      smp2.sort((a, b) => a - b); nccMed = smp2.length ? smp2[smp2.length >> 1] : 1; textured = nccMed < 0.82;
+      const lim = Math.min(0.9, nccMed + 0.14);
+      if (textured) for (let p = 0; p < w * h; p++) if (M[p] === 1 && (rat[p] === 0 || rat[p] > lim)) { M[p] = 0; nFree--; } // neurčené: odlesk nebo jiný povrch
+    }
+    // (tenká hranice kolem předmětu se neodebírá – test ukázal, že zvětšuje model o ~0,5 mm; rozmazání řeší pravidlo „aspoň 2 pohledy“)
+    const M2 = M;
+    return { mask: M2, bg: B, tol, textured, nccMed, nFree, nObj, P: projMatrix(K, pose) };
+  }
+  // poměr průměrného jasu „tmavých“ a „světlých“ buněk vzoru v okně (2R+1)²; 0 = nelze určit (málo pixelů jednoho druhu)
+  function darkLight(I, Vd, Vl, w, h, R) {
+    const q = [new Float32Array(w * h), new Float32Array(w * h), new Float32Array(w * h), new Float32Array(w * h)];
+    for (let y = 0; y < h; y++) { const acc = [0, 0, 0, 0], o = y * w;
+      for (let x = -R; x < w; x++) { const a = x + R < w ? o + x + R : -1, b = x - R - 1 >= 0 ? o + x - R - 1 : -1;
+        if (a >= 0) { acc[0] += Vd[a]; acc[1] += Vd[a] * I[a]; acc[2] += Vl[a]; acc[3] += Vl[a] * I[a]; }
+        if (b >= 0) { acc[0] -= Vd[b]; acc[1] -= Vd[b] * I[b]; acc[2] -= Vl[b]; acc[3] -= Vl[b] * I[b]; }
+        if (x >= 0) for (let k = 0; k < 4; k++) q[k][o + x] = acc[k]; } }
+    const out = new Float32Array(w * h), mn = (2 * R + 1) ** 2 * 0.12;
+    for (let x = 0; x < w; x++) { const acc = [0, 0, 0, 0];
+      for (let y = -R; y < h; y++) { const a = y + R < h ? (y + R) * w + x : -1, b = y - R - 1 >= 0 ? (y - R - 1) * w + x : -1;
+        for (let k = 0; k < 4; k++) acc[k] += (a >= 0 ? q[k][a] : 0) - (b >= 0 ? q[k][b] : 0);
+        if (y < 0 || acc[0] < mn || acc[2] < mn || acc[3] <= 0) continue; out[y * w + x] = (acc[1] / acc[0]) / (acc[3] / acc[2]); } }
+    return out;
+  }
+  function projMatrix(K, pose) { const R = rodrigues(pose.r), t = pose.t; return { R, t, f: K.f, cx: K.cx, cy: K.cy, k1: K.k1 || 0, C: [-(R[0] * t[0] + R[3] * t[1] + R[6] * t[2]), -(R[1] * t[0] + R[4] * t[1] + R[7] * t[2]), -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2])] }; }
+
+  /* ---------- vyřezávání prostoru ---------- */
+  // voxel je prázdný, když ho aspoň `need` pohledů „prohlédne“ na volnou podložku A ZÁROVEŇ je to aspoň podíl `ratio` ze všech pohledů,
+  // které ho vidí (odlesk podložky na lesklém kovu je vidět jen z části úhlů – skutečně volné místo z většiny); plný, když ho aspoň `seen` pohledů vidí na předmětu
+  function carve(views, box, N, w, h, need = 2, seen = 3, ratio = 0) {
+    const sx = box.x1 - box.x0, sy = box.y1 - box.y0, sz = box.z1 - box.z0, vs = Math.max(sx, sy, sz) / N;
+    const nx = Math.max(2, Math.ceil(sx / vs)), ny = Math.max(2, Math.ceil(sy / vs)), nz = Math.max(2, Math.ceil(sz / vs)), n = nx * ny * nz;
+    const free = new Uint8Array(n), obj = new Uint8Array(n);
+    for (const V of views) {
+      const { R, t, f, cx, cy, k1, C } = V.P, M = V.mask;
+      for (let k = 0; k < nz; k++) { const Z = box.z0 + (k + 0.5) * vs; if (Z >= C[2]) continue;
+        for (let j = 0; j < ny; j++) { const Y = box.y0 + (j + 0.5) * vs;
+          const ax = R[1] * Y + R[2] * Z + t[0], ay = R[4] * Y + R[5] * Z + t[1], az = R[7] * Y + R[8] * Z + t[2];
+          let idx = (k * ny + j) * nx;
+          for (let i = 0; i < nx; i++, idx++) { if (!ratio && free[idx] >= need) continue;
+            const X = box.x0 + (i + 0.5) * vs, z = R[6] * X + az; if (z <= 1) continue;
+            let u = (R[0] * X + ax) / z, v = (R[3] * X + ay) / z; if (k1) { const dd = 1 + k1 * (u * u + v * v); u *= dd; v *= dd; }
+            const px = (f * u + cx) | 0, py = (f * v + cy) | 0; if (px < 0 || py < 0 || px >= w || py >= h) continue;
+            const m = M[py * w + px]; if (m === 1) { if (free[idx] < 255) free[idx]++; } else if (m === 2 && obj[idx] < 255) obj[idx]++;
+          } } }
+    }
+    const occ = new Uint8Array(n); let cnt = 0;
+    for (let i = 0; i < n; i++) if ((free[i] < need || free[i] < ratio * (free[i] + obj[i])) && obj[i] >= seen) { occ[i] = 1; cnt++; }
+    return { occ, nx, ny, nz, vs, box, count: cnt };
+  }
+  function largestComponent(G) {
+    const { occ, nx, ny, nz } = G, lab = new Int32Array(occ.length), st = new Int32Array(occ.length); let best = 0, bestN = 0, L = 0;
+    for (let p = 0; p < occ.length; p++) if (occ[p] && !lab[p]) { L++; let sp = 0, c = 0; st[sp++] = p; lab[p] = L;
+      while (sp) { const q = st[--sp]; c++; const i = q % nx, j = ((q / nx) | 0) % ny, k = (q / (nx * ny)) | 0;
+        for (const [di, dj, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const a = i + di, b = j + dj, e = k + dk; if (a < 0 || b < 0 || e < 0 || a >= nx || b >= ny || e >= nz) continue; const r = (e * ny + b) * nx + a; if (occ[r] && !lab[r]) { lab[r] = L; st[sp++] = r; } } }
+      if (c > bestN) { bestN = c; best = L; } }
+    const o = new Uint8Array(occ.length); for (let p = 0; p < o.length; p++) o[p] = lab[p] === best ? 1 : 0; return { ...G, occ: o, count: bestN };
+  }
+  function bbox(G, pad = 2) {
+    const { occ, nx, ny, nz, vs, box } = G; let a = [nx, ny, nz], b = [-1, -1, -1];
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (occ[(k * ny + j) * nx + i]) { a = [Math.min(a[0], i), Math.min(a[1], j), Math.min(a[2], k)]; b = [Math.max(b[0], i), Math.max(b[1], j), Math.max(b[2], k)]; }
+    if (b[0] < 0) return null;
+    return { x0: box.x0 + (a[0] - pad) * vs, x1: box.x0 + (b[0] + 1 + pad) * vs, y0: box.y0 + (a[1] - pad) * vs, y1: box.y0 + (b[1] + 1 + pad) * vs, z0: 0, z1: Math.min(box.z1, box.z0 + (b[2] + 1 + pad) * vs) };
+  }
+
+  /* ---------- rovná horní plocha: obrysy neumí „vidět“ střed horní plochy (střecha nad předmětem).
+     U hranatých/válcových dílů je průřez po výšce skoro stejný a nad horní plochou se rychle zmenšuje → zlom = skutečná výška. */
+  function roof(G) {
+    const { occ, nx, ny, nz, vs } = G, a = new Float64Array(nz);
+    for (let k = 0; k < nz; k++) { let c = 0; const o = k * nx * ny; for (let i = 0; i < nx * ny; i++) c += occ[o + i]; a[k] = c; }
+    let top = nz - 1; while (top > 0 && !a[top]) top--; if (top < 6) return null;
+    const ref = [...a.slice(1, Math.max(2, Math.round(top * 0.5)))].sort((x, y) => x - y), ap = ref[ref.length >> 1]; if (!ap) return null;
+    let k = 1; while (k <= top && a[k] > ap * 0.9 && a[k] < ap * 1.12) k++;
+    const plateau = k / (top + 1), knee = k, roofH = (top + 1 - knee) * vs;
+    // průřez nad zlomem se musí rychle zmenšovat (střecha), jinak jde o zaoblený tvar
+    let fall = 0; for (let j = knee; j <= top; j++) fall = Math.max(fall, 1 - a[j] / ap);
+    let ok = plateau >= 0.4 && roofH >= 2 * vs && knee < top - 1 && a[Math.min(top, knee + Math.ceil((top - knee) / 2))] < ap * 0.75;
+    // střecha z obrysů je JEDNA souvislá plocha uprostřed půdorysu; dvě oddělené části (hlavy ležícího šroubu) = skutečný tvar
+    if (ok) {
+      const km = Math.min(top, knee + Math.max(1, Math.round((top - knee) * 0.4))), o = km * nx * ny, lab = new Int32Array(nx * ny); let nc = 0, sx = 0, sy = 0, n = 0;
+      const comps = [];
+      for (let p = 0; p < nx * ny; p++) if (occ[o + p] && !lab[p]) { nc++; const st = [p]; lab[p] = nc; let cs = 0, cx2 = 0, cy2 = 0; while (st.length) { const q = st.pop(), i = q % nx, j = (q / nx) | 0; cx2 += i; cy2 += j; cs++;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a2 = i + di, b2 = j + dj; if (a2 < 0 || b2 < 0 || a2 >= nx || b2 >= ny) continue; const r2 = b2 * nx + a2; if (occ[o + r2] && !lab[r2]) { lab[r2] = nc; st.push(r2); } } } comps.push([cs, cx2, cy2]); }
+      const big = Math.max(...comps.map(c => c[0])), sig = comps.filter(c => c[0] >= big * 0.15); nc = sig.length; for (const c of sig) { n += c[0]; sx += c[1]; sy += c[2]; }
+      let bx0 = nx, bx1 = 0, by0 = ny, by1 = 0; const o1 = Math.max(1, Math.round(knee / 2)) * nx * ny;
+      for (let p = 0; p < nx * ny; p++) if (occ[o1 + p]) { const i = p % nx, j = (p / nx) | 0; bx0 = Math.min(bx0, i); bx1 = Math.max(bx1, i); by0 = Math.min(by0, j); by1 = Math.max(by1, j); }
+      const cx = sx / n, cy = sy / n, inMid = cx > bx0 + (bx1 - bx0) * 0.25 && cx < bx1 - (bx1 - bx0) * 0.25 && cy > by0 + (by1 - by0) * 0.25 && cy < by1 - (by1 - by0) * 0.25;
+      ok = nc === 1 && inMid;
+    }
+    return { ok, z: knee * vs + G.box.z0, roofH, plateau };
+  }
+  // předmět leží na podložce: sloupce doplnit od podložky k nejnižšímu plnému voxelu (odlesky „ukousnou“ spodek)
+  function ground(G) { const { nx, ny, nz } = G, o = G.occ.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let k0 = -1; for (let k = 0; k < nz; k++) if (o[(k * ny + j) * nx + i]) { k0 = k; break; } for (let k = 0; k < k0; k++) o[(k * ny + j) * nx + i] = 1; } return { ...G, occ: o }; }
+  function floating(G) { const { occ, nx, ny, nz } = G; for (let k = 0; k < nz; k++) { const o = k * nx * ny; for (let i = 0; i < nx * ny; i++) if (occ[o + i]) return k * G.vs; } return 0; }
+  function cap(G, z) { const o = G.occ.slice(), kz = Math.max(1, Math.round((z - G.box.z0) / G.vs)); for (let k = kz; k < G.nz; k++) o.fill(0, k * G.nx * G.ny, (k + 1) * G.nx * G.ny); return { ...G, occ: o }; }
+
+  /* ---------- síť: naive surface nets nad vyhlazeným polem, uzavřená (dno v z = 0) ---------- */
+  function mesh(G, smooth = 1) {
+    const { occ, nx, ny, nz, vs, box } = G, X = nx + 2, Y = ny + 2, Z = nz + 2;
+    let F = new Float32Array(X * Y * Z);
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[((k + 1) * Y + j + 1) * X + i + 1] = occ[(k * ny + j) * nx + i];
+    for (let s = 0; s < smooth; s++) for (const ax of [1, X, X * Y]) { const T = new Float32Array(F.length); for (let p = ax; p < F.length - ax; p++) T[p] = 0.25 * F[p - ax] + 0.5 * F[p] + 0.25 * F[p + ax]; F = T; }
+    // dno: pod rovinou podložky nic; první vrstva nad podložkou zůstane plná (rovné dno)
+    for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) F[(0 * Y + j) * X + i] = 0;
+    const iso = 0.5, vid = new Int32Array(X * Y * Z).fill(-1), V = [];
+    const at = (i, j, k) => F[(k * Y + j) * X + i];
+    for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+      let mask = 0; const c = []; for (let b = 0; b < 8; b++) { const v = at(i + (b & 1), j + (b >> 1 & 1), k + (b >> 2 & 1)); c.push(v); if (v > iso) mask |= 1 << b; }
+      if (mask === 0 || mask === 255) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) {
+        if ((mask >> a & 1) === (mask >> b & 1)) continue; const t = (iso - c[a]) / (c[b] - c[a]);
+        sx += (a & 1) + t * ((b & 1) - (a & 1)); sy += (a >> 1 & 1) + t * ((b >> 1 & 1) - (a >> 1 & 1)); sz += (a >> 2 & 1) + t * ((b >> 2 & 1) - (a >> 2 & 1)); n++; }
+      vid[(k * Y + j) * X + i] = V.length / 3;
+      V.push(box.x0 + (i + sx / n - 0.5) * vs, box.y0 + (j + sy / n - 0.5) * vs, Math.max(0, box.z0 + (k + sz / n - 0.5) * vs));
+    }
+    const T = [];
+    const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) T.push(a, c, b, a, d, c); else T.push(a, b, c, a, c, d); };
+    for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) {
+      const v0 = at(i, j, k) > iso, id = (kk, jj, ii) => vid[(kk * Y + jj) * X + ii];
+      if (v0 !== (at(i + 1, j, k) > iso)) quad(id(k - 1, j - 1, i), id(k - 1, j, i), id(k, j, i), id(k, j - 1, i), !v0);
+      if (v0 !== (at(i, j + 1, k) > iso)) quad(id(k - 1, j, i - 1), id(k, j, i - 1), id(k, j, i), id(k - 1, j, i), !v0);
+      if (v0 !== (at(i, j, k + 1) > iso)) quad(id(k, j - 1, i - 1), id(k, j, i - 1), id(k, j, i), id(k, j - 1, i), v0);
+    }
+    // ploché dno: vrcholy blízko podložky srovnat na z = 0
+    for (let p = 2; p < V.length; p += 3) if (V[p] < vs * 0.75) V[p] = 0;
+    return { V: new Float32Array(V), T: new Uint32Array(T) };
+  }
+  function taubin(m, it = 6) { // vyhlazení bez smrštění
+    const { V, T } = m, n = V.length / 3, nb = Array.from({ length: n }, () => new Set());
+    for (let i = 0; i < T.length; i += 3) for (let a = 0; a < 3; a++) { nb[T[i + a]].add(T[i + (a + 1) % 3]); nb[T[i + a]].add(T[i + (a + 2) % 3]); }
+    const step = lam => { const D = new Float32Array(V.length); for (let i = 0; i < n; i++) { if (!nb[i].size) continue; let x = 0, y = 0, z = 0; for (const j of nb[i]) { x += V[j * 3]; y += V[j * 3 + 1]; z += V[j * 3 + 2]; } const s = nb[i].size; D[i * 3] = x / s - V[i * 3]; D[i * 3 + 1] = y / s - V[i * 3 + 1]; D[i * 3 + 2] = z / s - V[i * 3 + 2]; }
+      for (let i = 0; i < n; i++) { const flat = V[i * 3 + 2] === 0; V[i * 3] += lam * D[i * 3]; V[i * 3 + 1] += lam * D[i * 3 + 1]; if (!flat) V[i * 3 + 2] = Math.max(0, V[i * 3 + 2] + lam * D[i * 3 + 2]); } };
+    for (let i = 0; i < it; i++) { step(0.5); step(-0.53); }
+    return m;
+  }
+  function stl(m, name = 'ZN_ShapeScan') {
+    const { V, T } = m, nt = T.length / 3, buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
+    const head = ('ZN Shape Scan C · ' + name).slice(0, 79); for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i) & 127);
+    dv.setUint32(80, nt, true);
+    for (let t = 0; t < nt; t++) { const o = 84 + t * 50, a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
+      const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], wx = V[c] - V[a], wy = V[c + 1] - V[a + 1], wz = V[c + 2] - V[a + 2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1;
+      dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true);
+      [a, b, c].forEach((q, k) => { dv.setFloat32(o + 12 + k * 12, V[q], true); dv.setFloat32(o + 16 + k * 12, V[q + 1], true); dv.setFloat32(o + 20 + k * 12, V[q + 2], true); }); }
+    return buf;
+  }
+  function meshStats(m) { const V = m.V; let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < V.length; i += 3) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], V[i + k]); b[k] = Math.max(b[k], V[i + k]); }
+    let vol = 0; const T = m.T; for (let i = 0; i < T.length; i += 3) { const p = T[i] * 3, q = T[i + 1] * 3, r = T[i + 2] * 3; vol += (V[p] * (V[q + 1] * V[r + 2] - V[q + 2] * V[r + 1]) - V[p + 1] * (V[q] * V[r + 2] - V[q + 2] * V[r]) + V[p + 2] * (V[q] * V[r + 1] - V[q + 1] * V[r])) / 6; }
+    return { min: a, max: b, size: b.map((x, i) => x - a[i]), vol: Math.abs(vol), tris: T.length / 3 }; }
+
+  /* rychlá poloha pro živé snímání (pokrytí): azimut a výška kamery nad podložkou ve stupních */
+  function quickPose(dets, w, h, f) {
+    if (dets.length < 3) return null; const { obj, img } = frameCorr(dets), H = homography(obj, img); if (!H) return null;
+    const K = { f: f || Math.max(w, h) * 0.8, cx: w / 2, cy: h / 2 }, p = poseFromH(H, K), R = rodrigues(p.r), t = p.t;
+    const C = [-(R[0] * t[0] + R[3] * t[1] + R[6] * t[2]), -(R[1] * t[0] + R[4] * t[1] + R[7] * t[2]), -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2])];
+    return { az: (Math.atan2(C[1], C[0]) * 180 / Math.PI + 360) % 360, el: Math.atan2(C[2], Math.hypot(C[0], C[1])) * 180 / Math.PI, dist: Math.hypot(...C) };
+  }
+  function paperOf(dets) { const c = {}; for (const d of dets) { const p = byId.get(d.id).paper; c[p] = (c[p] || 0) + 1; } return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; }
+
+  /* ---------- celý výpočet ---------- */
+  // frames: [{img}] → model; onp(text, podíl) průběh
+  function reconstruct(frames, opt = {}, onp = () => { }) {
+    const w = frames[0].img.width, h = frames[0].img.height;
+    onp('Hledám značky…', 0.02);
+    frames.forEach((fr, i) => { if (!fr.dets) fr.dets = detect(fr.img); if (i % 4 === 0) onp('Hledám značky…', 0.02 + 0.25 * i / frames.length); });
+    const counts = {}; for (const fr of frames) for (const d of fr.dets) { const p = byId.get(d.id).paper; counts[p] = (counts[p] || 0) + 1; }
+    const paper = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]; if (!paper) throw Error('Na snímcích nejsou vidět značky podložky.');
+    for (const fr of frames) fr.dets = fr.dets.filter(d => byId.get(d.id).paper === paper);
+    onp('Kalibruji kameru…', 0.3);
+    const cal = calibrate(frames, w, h);
+    const raster = matRaster(paper, 0.5), L = LAYOUTS[paper];
+    onp('Hledám, kde je vidět podložka…', 0.4);
+    const views = []; let k = 0;
+    for (const fr of frames) { k++; if (!fr.ok) continue; const c = classify(fr.img, cal.K, fr.pose, raster, opt.tol || 0.085); if (c) views.push(c); onp('Hledám, kde je vidět podložka…', 0.4 + 0.25 * k / frames.length); }
+    if (views.length < 6) throw Error(`Použitelných pohledů je jen ${views.length}. Nasnímej předmět ze všech stran (aspoň 8 pohledů).`);
+    // 1. hrubý průchod přes celou podložku, 2. jemný průchod jen kolem předmětu
+    const hMax = opt.hMax || Math.min(L.W, L.H) * 0.9;
+    let box = { x0: -L.W / 2 + 8, x1: L.W / 2 - 8, y0: -L.H / 2 + 8, y1: L.H / 2 - 8, z0: 0, z1: hMax };
+    onp('Vyřezávám prostor (hrubě)…', 0.67);
+    const RT = opt.ratio || 0; // podíl pohledů: testy ukázaly, že zvětšuje model (pohledy „přes předmět“ nejsou důkaz plnosti) → vypnuto
+    let G = largestComponent(carve(views, box, 72, w, h, 2, 3, RT)); const bb = bbox(G); if (!bb) throw Error('Předmět se nepodařilo oddělit od podložky. Zkus barevnou podložku, která se liší od předmětu.');
+    onp('Vyřezávám prostor (jemně)…', 0.78);
+    G = largestComponent(carve(views, bb, opt.N || 180, w, h, 2, 3, RT));
+    const fl = floating(G); if (opt.ground !== false && fl > 1.5 && fl < (bb.z1 - bb.z0) * 0.5) G = ground(G);
+    onp('Skládám síť…', 0.92);
+    const rf = roof(G), G2 = opt.height ? cap(G, opt.height) : rf && rf.ok && opt.flat === true ? cap(G, rf.z) : G; // rovná horní plocha jen na přání (u ležícího šroubu by uřízla hlavy)
+    const m = taubin(mesh(G2, 1), 5);
+    const st = meshStats(m);
+    onp('Hotovo', 1);
+    return { mesh: m, stats: st, cal, paper, views: views.length, frames: frames.length, voxel: G.vs, roof: rf, G, floated: fl };
+  }
+
+  return { CELL, DARK, shade, DICT, PAPERS, LAYOUTS, COLORS, sheetSVG, byId, mCorners, matSVG, matRaster, detect, homography, apH, calibrate, classify, carve, largestComponent, bbox, roof, cap, ground, floating, mesh, taubin, stl, meshStats, reconstruct, project, rodrigues, quickPose, paperOf };
+})();
+if (typeof module !== 'undefined') module.exports = ZNSC;
+</script>
+<script>const VER = '0.65C';
+/* ZN Shape Scan C – rozhraní: podložka, živé snímání s pokrytím, video, výpočet, 3D náhled, export */
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nf = (x, d = 1) => Number(x).toLocaleString('cs-CZ', { minimumFractionDigits: d, maximumFractionDigits: d });
+const store = { get: (k, d) => { try { const v = localStorage.getItem('znsc_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('znsc_' + k, JSON.stringify(v)); } catch { } } };
+const PROC_W = 1280;               // pracovní šířka snímků
+const BANDS = [[0, 30, 'nízko'], [30, 50, 'středně'], [50, 90, 'vysoko']], SECT = 12;
+let cancel = false, tab = null, shots = [], cov = new Uint8Array(BANDS.length * SECT), result = null, stream = null, live = false, sharpMax = 0, lastShot = 0;
+let mat = store.get('mat', { paper: 'A4', color: 'zelena' }), opt = store.get('opt', { detail: 'std' }); delete opt.flat; delete opt.height;
+
+function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
+function Q(t) { return `<span class="q" data-tip="${esc(t)}">?</span>`; }
+document.addEventListener('click', e => { const q = e.target.closest('.q'); const tip = $('tip'); if (q) { tip.textContent = q.dataset.tip; tip.style.display = 'block'; e.stopPropagation(); } else tip.style.display = 'none'; }, true);
+const busy = (t, p) => { $('busy').style.display = t ? 'grid' : 'none'; if (t) { $('busyT').textContent = t; $('bar').firstChild.style.width = Math.round((p || 0) * 100) + '%'; } };
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+/* ---------- panely ---------- */
+const SHEETS = {
+  mat() {
+    return `<div class="sh"><b>Podložka</b></div>
+      <div class="lbl">Formát ${Q('Velikost předmětu (půdorys, zhruba): A6 do 5 × 4 cm, A5 do 9 × 6 cm, A4 do 12 × 10 cm, A3 do 20 × 15 cm. Předmět musí stát celý uvnitř rámečku ze značek a značky musí zůstat vidět. A5 se tiskne 2× a A6 4× na jeden list A4 – rozstřihni podle čárkované čáry.')}</div>
+      <div class="seg" data-g="paper">${ZNSC.PAPERS.map(p => `<button data-v="${p}" class="${mat.paper === p ? 'on' : ''}">${p}</button>`).join('')}</div>
+      <div class="lbl">Barva plochy ${Q('Barva podložky se nesmí podobat barvě předmětu. Zelená nebo modrá: skener podle barvy pozná stín od předmětu. Bílou použij jen pro tmavé a barevné předměty.')}</div>
+      <div class="seg" data-g="color">${Object.entries(ZNSC.COLORS).map(([k, v]) => `<button data-v="${k}" class="${mat.color === k ? 'on' : ''}">${v[0].replace(' (doporučeno)', '')}</button>`).join('')}</div>
+      <div class="row"><button class="btn pri" id="print">Tisknout podložku</button><button class="btn sm" id="svg">Stáhnout SVG</button></div>
+      <div class="note">Tiskni ve <b>skutečné velikosti (100 %)</b>, ne „přizpůsobit stránce“. Pak přeměř vzdálenost vnějších hran krajních značek v horní řadě – správný rozměr je natištěný dole na podložce. Papír polož na rovný stůl (nejlépe přilep na desku). Lesklý papír ani fólii nepoužívej (odlesky).</div>`;
+  },
+  cam() {
+    const n = shots.length, c = covPct();
+    return `<div class="sh"><b>Snímání</b>${Q('Kamera sama hledá značky a ukládá ostré snímky z nových úhlů. Kroužek vpravo dole ukazuje pokrytí: vnější kruh = nízko nad stolem, vnitřní = shora. Obejdi předmět dokola třikrát: shora, ze středu a nízko (asi 20° nad stolem).')}</div>
+      <div class="row">${live ? `<button class="btn" id="camStop">Zastavit kameru</button>` : `<button class="btn pri" id="camGo">Zapnout kameru</button>`}<button class="btn sm" id="clr" ${n ? '' : 'disabled'}>Smazat snímky</button></div>
+      <div class="kv" style="margin-top:10px"><span>Snímků</span><b>${n}</b><span>Pokrytí</span><b>${c} %</b><span>Nízké pohledy</span><b>${bandCount(0)} / ${SECT}</b></div>
+      <div class="row"><button class="btn pri" id="go" ${n >= 10 ? '' : 'disabled'}>Vypočítat model</button></div>
+      <div class="note">${hint()}</div>`;
+  },
+  vid() {
+    return `<div class="sh"><b>Video nebo fotky</b>${Q('Video: natoč systémovou kamerou (bez zoomu, pomalu dokola ve třech výškách), skener vybere ostré snímky z různých úhlů. Fotky: vyfoť předmět 20–40× ze všech stran a výšek (bez zoomu, všechny stejně orientované) a vyber je najednou z galerie.')}</div>
+      <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Vybrat video<input type="file" id="vf" accept="video/*" hidden></label><label class="btn" style="display:inline-flex;align-items:center">Vybrat fotky<input type="file" id="pf" accept="image/*" multiple hidden></label></div>
+      <div class="note">Video 30–60 s, nebo 20–40 fotek. Předmět ani podložka se nesmí hýbat, zoom neměň, telefon drž pořád stejně (na šířku, nebo pořád na výšku). Stačí běžné rozptýlené světlo.</div>`;
+  },
+  model() {
+    if (!result) return `<div class="sh"><b>Model</b></div><div class="note">Zatím žádný model. Nasnímej předmět (Snímat nebo Video) a dej Vypočítat.</div>`;
+    const s = result.stats, c = result.cal;
+    return `<div class="sh"><b>Model</b>${Q('Rozměry jsou v milimetrech podle podložky. Rozměrová přesnost se ověřuje na syntetických testech; u skutečného předmětu ji ověř posuvkou na jednom rozměru.')}</div>
+      <div class="kv"><span>Rozměr</span><b>${s.size.map(x => nf(x)).join(' × ')} mm</b><span>Objem</span><b>${nf(s.vol / 1000)} cm³</b><span>Pohledů</span><b>${result.views} z ${result.frames}</b><span>Přesnost polohy kamery</span><b>${nf(c.med, 2)} px ${c.med < 1 ? '· výborná' : c.med < 2 ? '· dobrá' : '· slabší'}</b><span>Krok mřížky</span><b>${nf(result.voxel, 2)} mm</b><span>Kontrola vzorem ${Q('Nová podložka (od 0.63C) má v zelené ploše jemný vzor. Skener podle něj pozná odlesky podložky na lesklém předmětu (kov, lak) a nevyřízne je. Stará podložka bez vzoru funguje, ale u lesklých předmětů může chybět spodní část – vytiskni novou.')}</span><b>${result.tex >= result.views * 0.5 ? 'ano' : 'ne – stará podložka bez vzoru'}</b></div>
+      <div class="row"><button class="btn pri" id="stl">Uložit STL</button><button class="btn sm" id="again">Přepočítat</button></div>
+      ${result.roof && result.roof.ok ? `<div class="lbl">Je horní plocha rovná? ${Q('Z obrysů nejde přesně zjistit střed horní plochy – nad rovnou horní plochou zůstane „střecha“. Skener našel zlom ve výšce ' + nf(result.roof.z) + ' mm. Má-li předmět nahoře rovnou plochu (krabička, kvádr, válec na stojato), zvol Rovná – model se tam srovná. U zaobleného nebo členitého vršku (ležící šroub, koule) nech Podle obrysů. Přesněji: zadej změřenou výšku.')}</div>
+      <div class="seg" data-g="flat">${[['0', 'Podle obrysů'], ['1', `Rovná · ${nf(result.roof.z)} mm`]].map(([k, t]) => `<button data-v="${k}" class="${(opt.flat === true) === (k === '1') ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+      ${result.floated > 1.5 ? `<div class="lbl">Spodek ${Q('Model „visel“ nad podložkou – spodní část se vyřízla (typicky odlesky na lesklém kovu nebo stín). Doplnit = každé místo modelu se protáhne svisle dolů až k podložce. U předmětu, který má pod sebou mezeru (ležící šroub pod dříkem), se mezera zaplní.')}</div>
+      <div class="seg" data-g="ground">${[['1', `Doplnit k podložce (visel ${nf(result.floated)} mm)`], ['0', 'Ponechat']].map(([k, t]) => `<button data-v="${k}" class="${(opt.ground !== false) === (k === '1') ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+      <div class="lbl">Změřená výška ${Q('Nepovinné. Když výšku předmětu změříš posuvkou nebo pravítkem, model se v ní přesně ořízne (přednost před automatikou).')}</div>
+      <div class="row" style="margin-top:0"><input id="hgt" type="number" inputmode="decimal" step="0.1" min="1" placeholder="mm" value="${opt.height || ''}" style="width:96px;height:36px;border:0;border-radius:12px;padding:0 10px;background:rgba(255,255,255,.92);color:#0b1626;font-weight:600"><button class="btn sm" id="hgtB">Použít</button></div>
+      <div class="lbl">Podrobnost ${Q('Jemná: menší krok mřížky (přesnější hrany), výpočet trvá déle a model má víc trojúhelníků.')}</div>
+      <div class="seg" data-g="detail">${[['std', 'Běžná'], ['fine', 'Jemná']].map(([k, t]) => `<button data-v="${k}" class="${opt.detail === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="note">STL otevři v ZN 3D Studiu (Model › Otevřít) – zkontroluje a opraví síť a připraví tisk. Skener vidí jen vnější tvar: dutiny a skryté otvory nezachytí.</div>`;
+  }
+};
+function renderSheet() {
+  const sh = $('sheet'); document.querySelectorAll('.dock button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  if (!tab) { sh.classList.remove('open'); return; }
+  sh.innerHTML = SHEETS[tab](); sh.classList.add('open');
+  sh.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const k = g.dataset.g, v = b.dataset.v; if (k === 'detail') { opt.detail = v; store.set('opt', opt); } else if (k === 'flat') { opt.flat = v === '1'; remesh(); } else if (k === 'ground') { opt.ground = v === '1'; store.set('opt', opt); remesh(); } else { mat[k] = v; store.set('mat', mat); } renderSheet(); }));
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on('print', printMat); on('svg', () => dl(new Blob([ZNSC.sheetSVG(mat.paper, mat.color).svg], { type: 'image/svg+xml' }), `ZN_ShapeScan_podlozka_${mat.paper}.svg`));
+  on('camGo', startCam); on('camStop', stopCam); on('clr', () => { shots = []; cov.fill(0); drawCov(); renderSheet(); });
+  on('go', compute); on('again', compute); on('stl', saveSTL);
+  on('hgtB', () => { const v = parseFloat(String($('hgt').value).replace(',', '.')); opt.height = v > 0 ? v : null; store.set('opt', opt); remesh(); renderSheet(); });
+  const vf = $('vf'); if (vf) vf.onchange = () => vf.files[0] && fromVideo(vf.files[0]);
+  const pf = $('pf'); if (pf) pf.onchange = () => pf.files.length && fromPhotos([...pf.files]);
+}
+document.querySelectorAll('.dock button').forEach(b => b.onclick = () => { tab = tab === b.dataset.t ? null : b.dataset.t; if (tab === 'model' && result) showGL(true); renderSheet(); });
+$('stopB').onclick = () => { cancel = true; $('busyT').textContent = 'Přerušuji…'; };
+$('helpB').onclick = () => { $('tip').innerHTML = `<b>Jak skenovat</b><br>1. Vytiskni podložku (Podložka) ve skutečné velikosti.<br>2. Předmět postav doprostřed, značky nesmí nic zakrývat.<br>3. Snímat: obejdi předmět dokola shora, ze středu a nízko (asi 20°). Snímky se ukládají samy.<br>4. Vypočítat → Model → Uložit STL.<br><br>Skener nic neodesílá, vše se počítá v telefonu. Verze ${VER}.`; $('tip').style.display = 'block'; };
+
+/* ---------- podložka ---------- */
+function printMat() {
+  const { svg, page } = ZNSC.sheetSVG(mat.paper, mat.color), w = window.open('', '_blank');
+  if (!w) { toast('Prohlížeč zablokoval nové okno – použij Stáhnout SVG.'); return; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Podložka ${mat.paper}</title><style>@page{size:${page};margin:0}html,body{margin:0}svg{display:block}</style></head><body>${svg}<script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close();
+}
+function dl(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+
+/* ---------- pokrytí ---------- */
+const bandOf = el => BANDS.findIndex(b => el >= b[0] && el < b[1]);
+const covPct = () => Math.round(cov.reduce((a, b) => a + (b ? 1 : 0), 0) / cov.length * 100);
+const bandCount = b => { let n = 0; for (let s = 0; s < SECT; s++) if (cov[b * SECT + s]) n++; return n; };
+function hint() {
+  if (!shots.length) return 'Zapni kameru a namiř ji na podložku. Zelené rámečky = nalezené značky.';
+  const lo = bandCount(0), mid = bandCount(1), hi = bandCount(2);
+  if (hi < 6) return 'Obejdi předmět shora (kamera asi 60° nad stolem).';
+  if (mid < 6) return 'Teď dokola ze střední výšky (asi 40°).';
+  if (lo < 6) return 'Ještě nízké pohledy (asi 20° nad stolem) – určí výšku a horní plochu předmětu.';
+  return covPct() >= 70 ? 'Pokrytí stačí – dej Vypočítat model.' : 'Doplň prázdná místa v kroužku.';
+}
+function drawCov() {
+  if (shots.length || live) $('empty').style.display = 'none';
+  const c = $('cov'), g = c.getContext('2d'), R = 104, cx = 112, cy = 112; g.clearRect(0, 0, 224, 224);
+  if (!shots.length && !live) return;
+  g.fillStyle = 'rgba(8,18,30,.55)'; g.beginPath(); g.arc(cx, cy, R + 6, 0, 7); g.fill();
+  for (let b = 0; b < BANDS.length; b++) { const r1 = R * (1 - b / 3), r0 = R * (1 - (b + 1) / 3) + 3;
+    for (let s = 0; s < SECT; s++) { const a0 = s / SECT * 2 * Math.PI - Math.PI / 2 + 0.03, a1 = (s + 1) / SECT * 2 * Math.PI - Math.PI / 2 - 0.03;
+      g.beginPath(); g.arc(cx, cy, r1, a0, a1); g.arc(cx, cy, r0, a1, a0, true); g.closePath();
+      g.fillStyle = cov[b * SECT + s] ? (cov[b * SECT + s] > 1 ? '#5fd3c0' : 'rgba(95,211,192,.55)') : 'rgba(255,255,255,.1)'; g.fill(); } }
+  if (drawCov.cur) { const a = drawCov.cur.az / 360 * 2 * Math.PI - Math.PI / 2, b = Math.max(0, bandOf(drawCov.cur.el)), r = R * (1 - (b + 0.5) / 3);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 6, 0, 7); g.fill(); }
+}
+function hud(items) { $('hud').innerHTML = items.map(([t, c]) => `<span class="pill ${c || ''}"><i></i>${esc(t)}</span>`).join(''); }
+
+/* ---------- snímek z videa/kamery: zmenšit, ostrost, značky ---------- */
+const work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
+function grab(src, sw, sh) {
+  const sc = Math.min(1, PROC_W / Math.max(sw, sh)), w = Math.round(sw * sc), h = Math.round(sh * sc); // delší strana max. 1280 (i video na výšku)
+  if (work.width !== w || work.height !== h) { work.width = w; work.height = h; }
+  wctx.drawImage(src, 0, 0, w, h); return wctx.getImageData(0, 0, w, h);
+}
+function sharpness(img) { // rozptyl Laplaceova operátoru (podvzorkováno)
+  const { data: d, width: w, height: h } = img; let s = 0, s2 = 0, n = 0; const L = (x, y) => d[(y * w + x) * 4 + 1];
+  for (let y = 2; y < h - 2; y += 3) for (let x = 2; x < w - 2; x += 3) { const v = 4 * L(x, y) - L(x - 1, y) - L(x + 1, y) - L(x, y - 1) - L(x, y + 1); s += v; s2 += v * v; n++; }
+  return s2 / n - (s / n) ** 2;
+}
+function tryShot(img, dets, force) {
+  if (dets.length < 4) return false;
+  const p = ZNSC.quickPose(dets, img.width, img.height); if (!p) return false; drawCov.cur = p;
+  const b = bandOf(p.el); if (b < 0) return false; const bin = b * SECT + Math.floor(p.az / 360 * SECT) % SECT;
+  const sh = sharpness(img); sharpMax = Math.max(sharpMax * 0.995, sh);
+  if (!force && (cov[bin] >= 2 || sh < sharpMax * 0.55 || performance.now() - lastShot < 380)) return false;
+  if (shots.length >= 72) return false;
+  lastShot = performance.now(); cov[bin] = Math.min(3, cov[bin] + 1);
+  return { bin, p, sh };
+}
+async function keep(img, dets, info) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93));
+  shots.push({ blob, dets, w: img.width, h: img.height, ...info });
+}
+
+/* ---------- živá kamera ---------- */
+async function startCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+    toast('Živá kamera tady nejde: soubor otevřený z telefonu nesmí kameru použít (prohlížeč ji povolí jen na webu). Použij Fotky nebo Video – výsledek je stejný.', 9000); return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+  catch (e) { toast('Kamera nejde zapnout: ' + (e.message || e) + '. Použij Video (nahraj video systémovou kamerou).', 6000); return; }
+  const v = $('vid'); v.srcObject = stream; await v.play(); live = true; showGL(false); $('empty').style.display = 'none'; renderSheet(); loop();
+}
+function stopCam() { live = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('vid').srcObject = null; $('ov').getContext('2d').clearRect(0, 0, 1e4, 1e4); hud([]); renderSheet(); if (!shots.length) $('empty').style.display = ''; }
+async function loop() {
+  const v = $('vid'), ov = $('ov');
+  while (live) {
+    if (v.readyState >= 2 && v.videoWidth) {
+      const img = grab(v, v.videoWidth, v.videoHeight), dets = ZNSC.detect(img);
+      // obrys značek přes živý obraz
+      const W = ov.clientWidth, H = ov.clientHeight; if (ov.width !== W * 2) { ov.width = W * 2; ov.height = H * 2; }
+      const s = Math.min(W / img.width, H / img.height), ox = (W - img.width * s) / 2, oy = (H - img.height * s) / 2, g = ov.getContext('2d');
+      g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, H); g.strokeStyle = '#62d68e'; g.lineWidth = 1.5;
+      for (const d of dets) { g.beginPath(); d.c.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](ox + p[0] * s, oy + p[1] * s)); g.closePath(); g.stroke(); }
+      const r = tryShot(img, dets);
+      if (r) { await keep(img, dets, r); if (tab === 'cam') renderSheet(); }
+      const st = dets.length >= 4 ? 'ok' : dets.length ? 'warn' : 'bad';
+      hud([[`${dets.length} značek`, st], [`${shots.length} snímků`, shots.length >= 10 ? 'ok' : ''], [drawCov.cur ? `výška ${Math.round(drawCov.cur.el)}°` : 'namiř na podložku', '']]);
+      drawCov();
+    }
+    await new Promise(r => setTimeout(r, 120));
+  }
+}
+
+/* ---------- video ---------- */
+async function fromVideo(file) {
+  stopCam(); const v = $('vid'); v.srcObject = null; v.src = URL.createObjectURL(file); v.muted = true;
+  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(Error('Video nejde přečíst')); }).catch(e => toast(e.message));
+  if (!v.duration) return; $('empty').style.display = 'none'; showGL(false);
+  shots = []; cov.fill(0); sharpMax = 0; lastShot = -1e9;
+  const step = Math.max(0.2, v.duration / 160); let n = 0, fails = 0, skipped = 0; cancel = false; $('stopB').style.display = '';
+  // přetočení s časovým limitem: některé telefony občas událost „seeked“ nepošlou → dřív se tu program zasekl
+  const seek = t => new Promise(r => { let done = false; const fin = ok => { if (!done) { done = true; v.onseeked = null; r(ok); } }; v.onseeked = () => fin(true); setTimeout(() => fin(false), 2500); try { v.currentTime = t; } catch { fin(false); } });
+  try {
+    for (let t = 0.1; t < v.duration && !cancel; t += step) {
+      busy(`Vybírám snímky z videa… ${shots.length} (${Math.round(t / v.duration * 100)} %)`, t / v.duration);
+      if (!await seek(t)) { skipped++; if (++fails >= 6) { toast('Telefon přestal video přetáčet – pokračuji s vybranými snímky.'); break; } continue; }
+      fails = 0;
+      if (!v.videoWidth || v.readyState < 2) { await frame(); if (v.readyState < 2) { skipped++; continue; } }
+      const img = grab(v, v.videoWidth, v.videoHeight), dets = ZNSC.detect(img); lastShot = -1e9;
+      const r = tryShot(img, dets); if (r) await keep(img, dets, r);
+      if (++n % 2 === 0) { drawCov(); await frame(); }
+    }
+  } catch (e) { toast('Chyba při čtení videa: ' + (e.message || e)); }
+  finally { busy(); $('stopB').style.display = 'none'; }
+  drawCov(); toast(`Vybráno ${shots.length} snímků, pokrytí ${covPct()} %` + (skipped ? ` (přeskočeno ${skipped} míst videa)` : '') + '.', 5000); tab = 'cam'; renderSheet();
+}
+/* fotky z fotoaparátu/galerie */
+async function fromPhotos(files) {
+  stopCam(); $('empty').style.display = 'none'; showGL(false); shots = []; cov.fill(0); sharpMax = 0; cancel = false; $('stopB').style.display = '';
+  let i = 0, bad = 0;
+  try {
+    for (const f of files) { if (cancel) break; busy(`Načítám fotky… ${++i}/${files.length}`, i / files.length); await frame();
+      try { const bm = await createImageBitmap(f); const img = grab(bm, bm.width, bm.height); bm.close && bm.close(); const dets = ZNSC.detect(img); lastShot = -1e9;
+        const r = tryShot(img, dets, true); if (r) await keep(img, dets, r); else bad++; } catch { bad++; } }
+  } finally { busy(); $('stopB').style.display = 'none'; }
+  drawCov(); toast(`Použito ${shots.length} fotek` + (bad ? `, ${bad} bez čitelné podložky` : '') + `, pokrytí ${covPct()} %.`, 5000); tab = 'cam'; renderSheet();
+}
+
+/* ---------- výpočet ---------- */
+async function decode(s) { const bm = await createImageBitmap(s.blob); const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const g = c.getContext('2d'); g.drawImage(bm, 0, 0); bm.close && bm.close(); return g.getImageData(0, 0, s.w, s.h); }
+async function compute() {
+  if (live) stopCam();
+  if (shots.length < 10) { toast('Málo snímků – aspoň 10 z různých úhlů.'); return; }
+  try {
+    // všechny snímky musí mít stejný rozměr (stejná kamera a orientace) – nech nejčastější
+    const cnt = {}; for (const s of shots) cnt[s.w + 'x' + s.h] = (cnt[s.w + 'x' + s.h] || 0) + 1; const dim = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    const dropped = shots.length - cnt[dim]; if (dropped) { shots = shots.filter(s => s.w + 'x' + s.h === dim); toast(`Vynecháno ${dropped} snímků s jinou orientací.`); }
+    if (shots.length < 10) throw Error('Málo snímků se stejnou orientací telefonu – aspoň 10.');
+    const t0 = performance.now(), w = shots[0].w, h = shots[0].h;
+    busy('Kalibruji kameru…', 0.05); await frame(); opt.flat = false; opt.height = null; // u nového skenu znovu rozhodnout
+    const paper = ZNSC.paperOf(shots.flatMap(s => s.dets)); const frames = shots.map(s => ({ dets: s.dets.filter(d => ZNSC.byId.get(d.id).paper === paper) }));
+    const cal = ZNSC.calibrate(frames, w, h), raster = ZNSC.matRaster(paper, 0.5), L = ZNSC.LAYOUTS[paper];
+    const views = [];
+    for (let i = 0; i < shots.length; i++) { if (!frames[i].ok) continue; busy(`Hledám předmět na snímcích… ${i + 1}/${shots.length}`, 0.1 + 0.5 * i / shots.length); await frame();
+      const img = await decode(shots[i]), c = ZNSC.classify(img, cal.K, frames[i].pose, raster); if (c) views.push(c); }
+    if (views.length < 6) throw Error(`Použitelných pohledů je jen ${views.length}. Nasnímej předmět ze všech stran.`);
+    busy('Vyřezávám prostor…', 0.65); await frame();
+    let box = { x0: -L.W / 2 + 8, x1: L.W / 2 - 8, y0: -L.H / 2 + 8, y1: L.H / 2 - 8, z0: 0, z1: Math.min(L.W, L.H) * 0.9 };
+    let G = ZNSC.largestComponent(ZNSC.carve(views, box, 72, w, h)); const bb = ZNSC.bbox(G);
+    if (!bb) throw Error('Předmět se nepodařilo oddělit od podložky. Zkus jinou barvu podložky, než má předmět.');
+    busy('Vyřezávám prostor jemně…', 0.78); await frame();
+    G = ZNSC.largestComponent(ZNSC.carve(views, bb, opt.detail === 'fine' ? 260 : 170, w, h));
+    busy('Skládám síť…', 0.92); await frame();
+    const tex = views.filter(v => v.textured).length;
+    result = { cal, paper, views: views.length, frames: shots.length, voxel: G.vs, G, roof: ZNSC.roof(G), floated: ZNSC.floating(G), tex }; remesh();
+    result.ms = performance.now() - t0;
+    busy(); tab = 'model'; showGL(true); renderSheet(); toast(`Model hotový za ${nf(result.ms / 1000)} s.`);
+  } catch (e) { busy(); toast(e.message || String(e), 7000); }
+}
+function remesh() { // síť z uloženého prostoru: oříznutí podle změřené výšky nebo zjištěné rovné horní plochy
+  if (!result) return; const r = result; let G = r.floated > 1.5 && opt.ground !== false ? ZNSC.ground(r.G) : r.G;
+  G = opt.height ? ZNSC.cap(G, opt.height) : r.roof && r.roof.ok && opt.flat === true ? ZNSC.cap(G, r.roof.z) : G;
+  r.mesh = ZNSC.taubin(ZNSC.mesh(G, 1), 5); r.stats = ZNSC.meshStats(r.mesh); if ($('gl').style.display === 'block') { initGL(); draw(); hud([[`${r.stats.size.map(x => nf(x)).join(' × ')} mm`, 'ok']]); }
+}
+function saveSTL() { if (!result) return; const d = new Date(), n = `ZN_ShapeScan_${VER}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.stl`; dl(new Blob([ZNSC.stl(result.mesh, n)], { type: 'model/stl' }), n); }
+
+/* ---------- 3D náhled (WebGL) ---------- */
+const view = { az: -0.7, el: 0.55, dist: 0, gl: null };
+function showGL(on) {
+  $('gl').style.display = on ? 'block' : 'none'; $('vid').style.display = on ? 'none' : 'block'; $('ov').style.display = on ? 'none' : 'block';
+  if (on && result) { $('empty').style.display = 'none'; hud([[`${result.stats.size.map(x => nf(x)).join(' × ')} mm`, 'ok']]); $('cov').getContext('2d').clearRect(0, 0, 224, 224); initGL(); draw(); }
+}
+function initGL() {
+  const c = $('gl'), gl = c.getContext('webgl', { antialias: true }); if (!gl) { toast('WebGL není k dispozici – model ulož a otevři v ZN 3D Studiu.'); return; }
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n;uniform mat4 M;varying vec3 vn;varying float vz;void main(){vn=n;vz=p.z;gl_Position=M*vec4(p,1.);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vn;varying float vz;uniform vec3 L;uniform float flat_;void main(){vec3 n=normalize(vn);float d=abs(dot(n,L));vec3 c=flat_>.5?vec3(.37,.83,.75)*.45:mix(vec3(.55,.62,.72),vec3(.86,.9,.95),.5+.5*n.z);gl_FragColor=vec4(c*(.38+.62*d),1.);}'));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const { V, T } = result.mesh, N = new Float32Array(V.length);
+  for (let i = 0; i < T.length; i += 3) { const a = T[i] * 3, b = T[i + 1] * 3, c2 = T[i + 2] * 3, ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], wx = V[c2] - V[a], wy = V[c2 + 1] - V[a + 1], wz = V[c2 + 2] - V[a + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; for (const q of [a, b, c2]) { N[q] += nx; N[q + 1] += ny; N[q + 2] += nz; } }
+  const ext = gl.getExtension('OES_element_index_uint');
+  const buf = (d, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
+  const L = ZNSC.LAYOUTS[result.paper], hw = L.W / 2, hh = L.H / 2;
+  view.gl = { gl, pr, vb: buf(V), nb: buf(N), ib: buf(ext ? T : new Uint16Array(T), gl.ELEMENT_ARRAY_BUFFER), n: T.length, ext,
+    mb: buf(new Float32Array([-hw, -hh, -0.2, hw, -hh, -0.2, hw, hh, -0.2, -hw, -hh, -0.2, hw, hh, -0.2, -hw, hh, -0.2])), mn: buf(new Float32Array(18).map((_, i) => i % 3 === 2 ? 1 : 0)) };
+  const s = result.stats; view.c = [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, s.max[2] / 2]; view.dist = Math.max(...s.size) * 2.6 + 40;
+}
+function draw() {
+  const G = view.gl; if (!G) return; const { gl, pr } = G, c = $('gl'), W = c.clientWidth * devicePixelRatio, H = c.clientHeight * devicePixelRatio; if (c.width !== W) { c.width = W; c.height = H; }
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  const e = [view.c[0] + view.dist * Math.cos(view.el) * Math.cos(view.az), view.c[1] + view.dist * Math.cos(view.el) * Math.sin(view.az), view.c[2] + view.dist * Math.sin(view.el)];
+  const M = mul4(persp(0.75, W / H, 5, 5000), look(e, view.c, [0, 0, 1]));
+  gl.uniformMatrix4fv(gl.getUniformLocation(pr, 'M'), false, M); const l = [e[0] - view.c[0], e[1] - view.c[1], e[2] - view.c[2] + view.dist * 0.6], ll = Math.hypot(...l);
+  gl.uniform3f(gl.getUniformLocation(pr, 'L'), l[0] / ll, l[1] / ll, l[2] / ll);
+  const ap = gl.getAttribLocation(pr, 'p'), an = gl.getAttribLocation(pr, 'n'); gl.enableVertexAttribArray(ap); gl.enableVertexAttribArray(an);
+  const bind = (vb, nb) => { gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.vertexAttribPointer(an, 3, gl.FLOAT, false, 0, 0); };
+  gl.uniform1f(gl.getUniformLocation(pr, 'flat_'), 1); bind(G.mb, G.mn); gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.uniform1f(gl.getUniformLocation(pr, 'flat_'), 0); bind(G.vb, G.nb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.ib); gl.drawElements(gl.TRIANGLES, G.n, G.ext ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+}
+function persp(fy, a, n, f) { const t = 1 / Math.tan(fy / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; }
+function look(e, c, u) { const z = norm([e[0] - c[0], e[1] - c[1], e[2] - c[2]]), x = norm(cross(u, z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+function mul4(a, b) { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; }
+{ // ovládání: tažení = otáčení, dva prsty / kolečko = přiblížení
+  const c = $('gl'), pts = new Map(); let pd = 0;
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+  c.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { view.az -= (e.clientX - o[0]) * 0.008; view.el = Math.max(-0.2, Math.min(1.5, view.el + (e.clientY - o[1]) * 0.008)); }
+    else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) view.dist = Math.max(30, Math.min(3000, view.dist * pd / d)); pd = d; } draw(); });
+  const up = e => { pts.delete(e.pointerId); pd = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('wheel', e => { e.preventDefault(); view.dist = Math.max(30, Math.min(3000, view.dist * (e.deltaY > 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
+  addEventListener('resize', () => draw());
+}
+showGL(false); drawCov();
+// webová verze (https): uložení pro práci bez internetu a instalace na plochu; v souboru z telefonu se nic nestane
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body>
+</html>
